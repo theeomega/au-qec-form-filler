@@ -6,7 +6,7 @@
 
 AU QEC Form Filler is an automation tool designed to streamline the process of filling out various forms on the AU (Air University) QEC (Quality Enhancement Cell) portal. It simplifies the task of completing Course QEC forms, Teacher Evaluation forms, and Online Learning Feedback forms.
 
-Note: Version 4.0 (Go Version) is the currently recommended release for performance and stability.
+The latest Go release is recommended.
 
 ## Features
 
@@ -21,16 +21,16 @@ Note: Version 4.0 (Go Version) is the currently recommended release for performa
 
 Binaries are available in the Releases section. You can run the tool directly without installing Go, Python, or Docker.
 
-1. Navigate to the [Releases Section](https://github.com/Aw4iskh4n/au-qec-form-filler/releases) on GitHub.
+1. Open the [latest release](https://github.com/theeomega/au-qec-form-filler/releases/latest) on GitHub.
 2. Download the binary matching your operating system:
    - **Windows:** `qec-windows.exe`
    - **Linux:** `qec-linux`
-   - **macOS:** `qec-mac`
+   - **macOS:** `qec-mac` for Intel or `qec-mac-apple-silicon` for Apple Silicon.
 3. Run the file:
    - **Windows:** Double-click `qec-windows.exe`.
    - **Linux:** Open a terminal, grant permission (`chmod +x qec-linux`), and run (`./qec-linux`).
-   - **macOS:** Open a terminal, grant permission (`chmod +x qec-mac`), and run (`./qec-mac`).
-4. Enter your login credentials when prompted. If a downloaded release does not prompt for the AU security code, use the source instructions below.
+   - **macOS:** Open a terminal and make the downloaded file executable with `chmod +x`, then run it.
+4. Read the AU security code in the browser preview, then enter it and your login credentials in the terminal. If sign-in fails, read the message before pressing Enter to close the program.
 
 ## Installation and Usage (For Developers)
 
@@ -67,7 +67,7 @@ Recommended for speed and the new interactive grading features.
     ```bash
     go run .
     ```
-   Enter the six-character AU security code shown in the terminal. If AU pauses sign-in, wait for the portal to reopen before starting again.
+   The preview displays the security code at its original size. If you are using a terminal without a desktop browser, the program shows a compact preview in the terminal. If AU pauses sign-in, wait for the portal to reopen before starting again.
 
 ### Option 3: Running from Source (Python)
 

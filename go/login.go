@@ -2,17 +2,21 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -44,14 +48,19 @@ func signIn() error {
 	if err != nil {
 		return err
 	}
-	displayCaptcha(captcha)
+	cleanup := showCaptcha(captcha)
+	defer cleanup()
 
 	registration := prompt("Enter your ID: ", false)
 	password := prompt("Enter your password: ", true)
 	code := strings.ToUpper(prompt("Enter the six-character AU security code: ", false))
-	if registration == "" || password == "" || !captchaCode.MatchString(code) {
-		return errors.New("registration number, password and a six-character AU security code are required")
+	if registration == "" || password == "" {
+		return errors.New("enter your registration number and password")
 	}
+	if !captchaCode.MatchString(code) {
+		return errors.New("enter exactly six letters or numbers for the AU security code")
+	}
+	fmt.Println("Checking sign-in with AU…")
 	return submitLogin(loginPayload(page, registration, password, code))
 }
 
@@ -68,7 +77,7 @@ func readLoginPage(resp *http.Response) (*goquery.Document, error) {
 		return nil, errors.New("AU has paused sign-in. Wait before trying again")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("AU sign-in returned HTTP %d", resp.StatusCode)
+		return doc, fmt.Errorf("AU sign-in returned HTTP %d", resp.StatusCode)
 	}
 	return doc, nil
 }
@@ -103,9 +112,61 @@ func loadCaptcha(imageURL string) (image.Image, error) {
 	return captcha, err
 }
 
-func displayCaptcha(captcha image.Image) {
+func showCaptcha(captcha image.Image) func() {
+	directory, err := os.MkdirTemp("", "au-qec-captcha-")
+	if err == nil {
+		preview := filepath.Join(directory, "au-security-code.html")
+		if err := writeCaptchaPreview(preview, captcha); err == nil {
+			fmt.Printf("AU security code preview: %s\n", preview)
+			if command := captchaViewer(preview); command != nil && command.Start() == nil {
+				go func() { _ = command.Wait() }()
+				fmt.Println("Read the image in your browser, then return here to enter it.")
+				return func() { _ = os.RemoveAll(directory) }
+			}
+			fmt.Println("Open the preview file to see the security code at its original size.")
+			if runtime.GOOS != "windows" {
+				displayCaptchaInTerminal(captcha)
+			}
+			return func() { _ = os.RemoveAll(directory) }
+		}
+		_ = os.RemoveAll(directory)
+	}
+	displayCaptchaInTerminal(captcha)
+	return func() {}
+}
+
+func writeCaptchaPreview(path string, captcha image.Image) error {
+	var pngImage bytes.Buffer
+	if err := png.Encode(&pngImage, captcha); err != nil {
+		return err
+	}
 	bounds := captcha.Bounds()
-	width := min(bounds.Dx(), 100)
+	page := fmt.Sprintf(`<!doctype html><html lang="en"><meta charset="utf-8"><title>AU security code</title>
+<h1>AU security code</h1>
+<img alt="AU security code image" width="%d" height="%d" src="data:image/png;base64,%s">
+<p>Enter the six characters in the terminal where you started QEC.</p></html>`,
+		bounds.Dx(), bounds.Dy(), base64.StdEncoding.EncodeToString(pngImage.Bytes()))
+	return os.WriteFile(path, []byte(page), 0600)
+}
+
+func captchaViewer(path string) *exec.Cmd {
+	switch runtime.GOOS {
+	case "windows":
+		fileURL := url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(path)}
+		return exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", fileURL.String())
+	case "darwin":
+		return exec.Command("open", path)
+	default:
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return nil
+		}
+		return exec.Command("xdg-open", path)
+	}
+}
+
+func displayCaptchaInTerminal(captcha image.Image) {
+	bounds := captcha.Bounds()
+	width := min(bounds.Dx(), 64)
 	if columns, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && columns > 1 {
 		width = min(width, columns-1)
 	}
@@ -153,7 +214,7 @@ func submitLogin(data url.Values) error {
 		return errors.New("AU did not confirm sign-in. Start again for a fresh security code")
 	}
 	doc, err := readLoginPage(resp)
-	if err != nil {
+	if doc == nil {
 		return err
 	}
 	exitLink := doc.Find("a[href]").FilterFunction(func(_ int, link *goquery.Selection) bool {
@@ -161,17 +222,21 @@ func submitLogin(data url.Values) error {
 		return strings.Contains(strings.ToLower(link.AttrOr("href", "")), "logout.aspx") ||
 			label == "logout" || label == "log out" || label == "sign out"
 	})
-	if strings.TrimSpace(doc.Find("#ctl00_user").First().Text()) != "" && exitLink.Length() > 0 {
+	if err == nil && strings.TrimSpace(doc.Find("#ctl00_user").First().Text()) != "" && exitLink.Length() > 0 {
 		return nil
 	}
-	message := strings.ToLower(doc.Find("[id*='lblError'], [id*='lblerror']").Text())
+	message := strings.ToLower(doc.Find("[id*='lblError'], [id*='lblerror'], [id*='lbl_error']").Text())
 	switch {
 	case strings.Contains(message, "account locked"), strings.Contains(message, "account is locked"):
 		return errors.New("AU reported an account lock. Contact AU support if it persists")
 	case strings.Contains(message, "captcha"), strings.Contains(message, "security code"):
-		return errors.New("AU rejected the security code. Start again for a fresh code")
-	case strings.Contains(message, "password"), strings.Contains(message, "invalid user"), strings.Contains(message, "invalid registration"), strings.Contains(message, "invalid credentials"):
+		return errors.New("AU rejected the security code. It may be incorrect or expired. Start again for a fresh code")
+	case strings.Contains(message, "invalid password"), strings.Contains(message, "incorrect password"), strings.Contains(message, "wrong password"),
+		strings.Contains(message, "invalid user"), strings.Contains(message, "invalid registration"), strings.Contains(message, "invalid credentials"):
 		return errors.New("AU rejected the login. Check your registration number and password")
+	}
+	if err != nil {
+		return err
 	}
 	return errors.New("AU did not confirm sign-in. Check the official portal before trying again")
 }

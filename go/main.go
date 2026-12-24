@@ -187,15 +187,20 @@ func main() {
 	printBanner()
 
 	if err := signIn(); err != nil {
-		fmt.Fprintln(os.Stderr, ColorRed("[ X ] "+err.Error()))
-		os.Exit(1)
+		exitWithError(err)
 	}
 	fmt.Println(ColorGreen("\n[ - ] Login successful\n"))
 
 	// --- TEACHER EVALUATION SETUP ---
-	resp, _ := makeRequest("GET", TeacherEvaluationURL, nil)
-	doc, _ := goquery.NewDocumentFromReader(resp.Body)
+	resp, err := makeRequest("GET", TeacherEvaluationURL, nil)
+	if err != nil {
+		exitWithError(fmt.Errorf("signed in, but could not load teacher evaluations: %w", err))
+	}
+	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK {
+		exitWithError(fmt.Errorf("signed in, but AU did not return teacher evaluations (HTTP %d)", resp.StatusCode))
+	}
 	hf := getHiddenFields(doc)
 
 	// Enhanced Struct to hold Course and Grade state
@@ -478,6 +483,18 @@ func main() {
 		fmt.Println(ColorGreen("[-] Online learning feedback proformas filled successfully.\n\n"))
 	}
 
-	fmt.Println("\nPress Enter to close the program...")
-	reader.ReadString('\n')
+	waitForExit()
+}
+
+func exitWithError(err error) {
+	fmt.Fprintln(os.Stderr, ColorRed("[ X ] "+err.Error()))
+	waitForExit()
+	os.Exit(1)
+}
+
+func waitForExit() {
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		fmt.Println("\nPress Enter to close the program...")
+		_, _ = reader.ReadString('\n')
+	}
 }

@@ -2,12 +2,17 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"image"
 	"image/png"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 type loginTransport func(*http.Request) (*http.Response, error)
@@ -99,5 +104,62 @@ func TestLoginPageStopsOnAUPause(t *testing.T) {
 	}
 	if _, err := readLoginPage(resp); err == nil || !strings.Contains(err.Error(), "2 minute(s) and 5 second(s)") {
 		t.Fatalf("expected AU's countdown, got %v", err)
+	}
+}
+
+func TestCaptchaPreviewUsesOriginalDimensions(t *testing.T) {
+	const width, height = 180, 60
+	preview := filepath.Join(t.TempDir(), "security code.html")
+	if err := writeCaptchaPreview(preview, image.NewRGBA(image.Rect(0, 0, width, height))); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(preview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	page, err := goquery.NewDocumentFromReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := page.Find("img")
+	if img.AttrOr("width", "") != "180" || img.AttrOr("height", "") != "60" {
+		t.Fatal("preview scales the CAPTCHA")
+	}
+	encoded, ok := strings.CutPrefix(img.AttrOr("src", ""), "data:image/png;base64,")
+	if !ok {
+		t.Fatal("the preview should embed the CAPTCHA without a second portal request")
+	}
+	config, err := png.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
+	if err != nil || config.Width != width || config.Height != height {
+		t.Fatalf("expected the original CAPTCHA dimensions, got %+v, %v", config, err)
+	}
+}
+
+func TestLoginReportsPortalRejection(t *testing.T) {
+	for _, check := range []struct {
+		name, page, want string
+		status           int
+	}{
+		{"wrong CAPTCHA", `<span id="ctl00_lblError">Invalid security code</span>`, "AU rejected the security code", 400},
+		{"wrong password", `<span id="ctl00_lblError">Invalid credentials</span>`, "Check your registration number and password", 401},
+		{"success", `<span id="ctl00_user">Test student</span><a href="Logout.aspx">Sign out</a>`, "", 200},
+	} {
+		t.Run(check.name, func(t *testing.T) {
+			oldTransport := client.Transport
+			t.Cleanup(func() { client.Transport = oldTransport })
+			client.Transport = loginTransport(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: check.status,
+					Header:     make(http.Header),
+					Request:    req,
+					Body:       io.NopCloser(strings.NewReader(check.page)),
+				}, nil
+			})
+			err := submitLogin(nil)
+			if (check.want == "" && err != nil) || (check.want != "" && (err == nil || !strings.Contains(err.Error(), check.want))) {
+				t.Fatalf("wanted %q, got %v", check.want, err)
+			}
+		})
 	}
 }
