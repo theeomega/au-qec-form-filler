@@ -5,6 +5,7 @@ from rich.prompt import Prompt
 import getpass
 from rich.panel import Panel
 from rich.table import Table
+from qec_login import sign_in
 
 
 console = Console()
@@ -36,18 +37,6 @@ online_learning_feedback_url = base_url + "p10a_learning_online_form.aspx"
 def get_password(prompt="Password: "):
     return getpass.getpass(prompt)
 
-def get_login_payload(soup, username, password):
-    return {
-        'ctl00$ContentPlaceHolder2$ddlcampus': 'Islamabad',
-        'ctl00$ContentPlaceHolder2$ddlUserType': 'Student/Alumni',
-        'ctl00$ContentPlaceHolder2$txt_regid': username,
-        'ctl00$ContentPlaceHolder2$txt_password': password,
-        'ctl00$ContentPlaceHolder2$btnAccountlogin': 'Login',
-        '__VIEWSTATE':           soup.find('input', {'name': '__VIEWSTATE'})['value'],
-        '__EVENTVALIDATION':     soup.find('input', {'name': '__EVENTVALIDATION'})['value'],
-        '__VIEWSTATEGENERATOR':  soup.find('input', {'name': '__VIEWSTATEGENERATOR'})['value'],
-    }
-
 def update_hidden_fields(soup):
     vs  = soup.find('input', {'name': '__VIEWSTATE'})
     ev  = soup.find('input', {'name': '__EVENTVALIDATION'})
@@ -59,18 +48,12 @@ def update_hidden_fields(soup):
     )
 
 session = requests.Session()
-login_success = False
-while not login_success:
-    username = Prompt.ask("[bold #f5c816]Enter your ID[/bold #f5c816]")
-    password = Prompt.ask("[bold #f5c816]Enter your password: [/bold #f5c816]")
-    resp = session.get(login_url)
-    soup = BeautifulSoup(resp.content, 'html.parser')
-    login_resp = session.post(login_url, data=get_login_payload(soup, username, password))
-    if "logout" in login_resp.text.lower():
-        console.print("\n[ - ] Login successful\n\n", style="bold green")
-        login_success = True
-    else:
-        console.print("\n[ X ] Login failed. Please try again.\n", style="bold red")
+try:
+    sign_in(session, login_url, Prompt.ask, get_password, console.print)
+except (ValueError, requests.RequestException) as error:
+    console.print("[ X ] {}".format(error), style="bold red", markup=False)
+    raise SystemExit(1)
+console.print("\n[ - ] Login successful\n\n", style="bold green")
 
 # --- Custom-grade setup ---
 resp = session.get(teacher_evaluation_url)

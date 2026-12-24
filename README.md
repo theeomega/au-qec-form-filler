@@ -30,7 +30,7 @@ Binaries are available in the Releases section. You can run the tool directly wi
    - **Windows:** Double-click `qec-windows.exe`.
    - **Linux:** Open a terminal, grant permission (`chmod +x qec-linux`), and run (`./qec-linux`).
    - **macOS:** Open a terminal, grant permission (`chmod +x qec-mac`), and run (`./qec-mac`).
-4. Enter your login credentials when prompted.
+4. Enter your login credentials when prompted. If a downloaded release does not prompt for the AU security code, use the source instructions below.
 
 ## Installation and Usage (For Developers)
 
@@ -54,7 +54,7 @@ This method requires no dependency installation other than Docker.
 Recommended for speed and the new interactive grading features.
 
 **Requirements:**
-- Go 1.21 or higher
+- Go 1.21.6 or higher
 
 **Steps:**
 
@@ -63,20 +63,11 @@ Recommended for speed and the new interactive grading features.
     cd go
     ```
 
-2. Initialize the module and install dependencies:
+2. Run the application:
     ```bash
-    go mod init au_portal_bot
-    go get [github.com/PuerkitoBio/goquery](https://github.com/PuerkitoBio/goquery)
-    go get [github.com/fatih/color](https://github.com/fatih/color)
-    go get [github.com/jedib0t/go-pretty/v6/table](https://github.com/jedib0t/go-pretty/v6/table)
-    go get [github.com/jedib0t/go-pretty/v6/text](https://github.com/jedib0t/go-pretty/v6/text)
-    go get golang.org/x/term
+    go run .
     ```
-
-3. Run the application:
-    ```bash
-    go run main.go
-    ```
+   Enter the six-character AU security code shown in the terminal. If AU pauses sign-in, wait for the portal to reopen before starting again.
 
 ### Option 3: Running from Source (Python)
 
@@ -95,6 +86,7 @@ The legacy version of the script.
     ```bash
     python o2mation.py
     ```
+   The script opens the security code image in your browser and prints its temporary path so you can also open it manually.
 
 ![Filled](screenshots/filled.png)
 

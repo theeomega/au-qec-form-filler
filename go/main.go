@@ -3,12 +3,12 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/jedib0t/go-pretty/v6/table"
@@ -61,7 +61,19 @@ var (
 
 func init() {
 	jar, _ := cookiejar.New(nil)
-	client = &http.Client{Jar: jar}
+	client = &http.Client{
+		Jar:     jar,
+		Timeout: 35 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme != "https" || req.URL.Host != "portals.au.edu.pk" || req.URL.User != nil || len(via) >= 10 {
+				return http.ErrUseLastResponse
+			}
+			if req.Method == http.MethodPost && via[0].URL.String() == LoginURL {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
+	}
 	reader = bufio.NewReader(os.Stdin)
 }
 
@@ -109,7 +121,7 @@ func printBanner() {
 	fmt.Println(ColorPurple(bottomArt))
 	fmt.Println()
 	fmt.Println(ColorCyan("Developer GitHub: https://github.com/theeomega"))
-	fmt.Println("\n\n")
+	fmt.Print("\n\n\n")
 }
 
 func prompt(label string, isPassword bool) string {
@@ -174,60 +186,17 @@ func printPanel(title, subtitle string) {
 func main() {
 	printBanner()
 
-	loginSuccess := false
-	var username string
-	
-	// FIX: Declare hf here so it is available everywhere in main()
-	var hf HiddenFields 
-
-	// --- LOGIN ---
-	for !loginSuccess {
-		username = prompt("Enter your ID: ", false)
-		password := prompt("Enter your password: ", true)
-
-		success := func() bool {
-			resp, err := makeRequest("GET", LoginURL, nil)
-			if err != nil { return false }
-			doc, _ := goquery.NewDocumentFromReader(resp.Body)
-			resp.Body.Close()
-
-			hf = getHiddenFields(doc) // Updates the outer hf variable
-			if hf.ViewState == "" { return false }
-
-			data := url.Values{}
-			data.Set("ctl00$ContentPlaceHolder2$ddlcampus", "Islamabad")
-			data.Set("ctl00$ContentPlaceHolder2$ddlUserType", "Student/Alumni")
-			data.Set("ctl00$ContentPlaceHolder2$txt_regid", username)
-			data.Set("ctl00$ContentPlaceHolder2$txt_password", password)
-			data.Set("ctl00$ContentPlaceHolder2$btnAccountlogin", "Login")
-			data.Set("__VIEWSTATE", hf.ViewState)
-			data.Set("__EVENTVALIDATION", hf.EventValidation)
-			data.Set("__VIEWSTATEGENERATOR", hf.ViewStateGenerator)
-
-			loginResp, err := makeRequest("POST", LoginURL, data)
-			if err != nil { return false }
-			defer loginResp.Body.Close()
-
-			bodyBytes, _ := io.ReadAll(loginResp.Body)
-			if strings.Contains(strings.ToLower(string(bodyBytes)), "logout") {
-				return true
-			}
-			return false
-		}()
-
-		if success {
-			fmt.Println(ColorGreen("\n[ - ] Login successful\n"))
-			loginSuccess = true
-		} else {
-			fmt.Println(ColorRed("\n[ X ] Login failed. Please try again.\n"))
-		}
+	if err := signIn(); err != nil {
+		fmt.Fprintln(os.Stderr, ColorRed("[ X ] "+err.Error()))
+		os.Exit(1)
 	}
+	fmt.Println(ColorGreen("\n[ - ] Login successful\n"))
 
 	// --- TEACHER EVALUATION SETUP ---
 	resp, _ := makeRequest("GET", TeacherEvaluationURL, nil)
 	doc, _ := goquery.NewDocumentFromReader(resp.Body)
 	resp.Body.Close()
-	hf = getHiddenFields(doc) // Now valid because hf is declared at top of main
+	hf := getHiddenFields(doc)
 
 	// Enhanced Struct to hold Course and Grade state
 	type Teacher struct {
@@ -317,7 +286,7 @@ func main() {
 				ColorCyan(teacher.Name), 
 				ColorGold("("+courseName+")"))
 			
-			fmt.Println("A = Strongly Agree | B = Agree | C = Disagree | D = Strongly Disagree\n")
+			fmt.Print("A = Strongly Agree | B = Agree | C = Disagree | D = Strongly Disagree\n\n")
 			
 			valid := false
 			var grade string
