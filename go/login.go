@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -118,8 +117,7 @@ func showCaptcha(captcha image.Image) func() {
 		preview := filepath.Join(directory, "au-security-code.html")
 		if err := writeCaptchaPreview(preview, captcha); err == nil {
 			fmt.Printf("AU security code preview: %s\n", preview)
-			if command := captchaViewer(preview); command != nil && command.Start() == nil {
-				go func() { _ = command.Wait() }()
+			if openCaptchaPreview(preview) {
 				fmt.Println("Read the image in your browser, then return here to enter it.")
 				return func() { _ = os.RemoveAll(directory) }
 			}
@@ -147,21 +145,6 @@ func writeCaptchaPreview(path string, captcha image.Image) error {
 <p>Enter the six characters in the terminal where you started QEC.</p></html>`,
 		bounds.Dx(), bounds.Dy(), base64.StdEncoding.EncodeToString(pngImage.Bytes()))
 	return os.WriteFile(path, []byte(page), 0600)
-}
-
-func captchaViewer(path string) *exec.Cmd {
-	switch runtime.GOOS {
-	case "windows":
-		fileURL := url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(path)}
-		return exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", fileURL.String())
-	case "darwin":
-		return exec.Command("open", path)
-	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			return nil
-		}
-		return exec.Command("xdg-open", path)
-	}
 }
 
 func displayCaptchaInTerminal(captcha image.Image) {
