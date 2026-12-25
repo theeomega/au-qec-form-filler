@@ -11,21 +11,15 @@ from qec_login import sign_in
 console = Console()
 
 def print_banner():
-    banner_text = """
-[bold #0c7ec9] ██████╗ ███████╗ ██████╗     ██████╗ ██████╗ ███╗   ███╗ █████╗ ████████╗██╗ ██████╗ ███╗   ██╗
-██╔═══██╗██╔════╝██╔════╝    ██╔═══██╗╚════██╗████╗ ████║██╔══██╗╚══██╔══╝██║██╔═══██╗████╗  ██║
-██║   ██║█████╗  ██║         ██║   ██║ █████╔╝██╔████╔██║███████║   ██║   ██║██║   ██║██╔██╗ ██║
-[bold #bf06bf]██║▄▄ ██║██╔══╝  ██║         ██║   ██║██╔═══╝ ██║╚██╔╝██║██╔══██║   ██║   ██║██║   ██║██║╚██╗██║
-╚██████╔╝███████╗╚██████╗    ╚██████╔╝███████╗██║ ╚═╝ ██║██║  ██║   ██║   ██║╚██████╔╝██║ ╚████║
- ╚══▀▀═╝ ╚══════╝ ╚═════╝     ╚═════╝ ╚══════╝╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
-                        
-[/]
-[bold cyan]Developer GitHub: https://github.com/Aw4iskh4n[/bold cyan]
-"""
-    console.print(banner_text)
+    banner_text = """ _____ _____ _____ _____    _____ _____ _____    _____ _____ _____ _____
+|  _  |  |  |_   _|     |  |     |   __|     |  |   __|     | __  |     |
+|     |  |  | | | |  |  |  |  |  |   __|   --|  |   __|  |  |    -| | | |
+|__|__|_____| |_| |_____|  |__  _|_____|_____|  |__|  |_____|__|__|_|_|_|
+                              |__|"""
+    console.print("\n\n\n" + banner_text + "\n\n\n", style="bold blue", highlight=False)
+    print("Developer instagram : _mohmdawais\n\n\n\n")
 
 print_banner()
-console.print("\n\n\n\n")
 
 # URLs
 login_url = "https://portals.au.edu.pk/qec/login.aspx"
@@ -51,9 +45,9 @@ session = requests.Session()
 try:
     sign_in(session, login_url, Prompt.ask, get_password, console.print)
 except (ValueError, requests.RequestException) as error:
-    console.print("[ X ] {}".format(error), style="bold red", markup=False)
+    console.print("[ ✘ ] {}".format(error), style="bold red", markup=False)
     raise SystemExit(1)
-console.print("\n[ - ] Login successful\n\n", style="bold green")
+console.print("\n[ ✔ ] Login successful\n\n", style="bold green")
 
 # --- Custom-grade setup ---
 resp = session.get(teacher_evaluation_url)
@@ -76,12 +70,12 @@ teacher_course  = {}
 # --- Custom-grade setup with Rich panels & tables ---
 if choice.lower() == "y":
     # 1) Show a title panel
-    console.print(Panel.fit("[bold white]🎓 Custom Grade Assignment 🎓[/bold white]",
+    console.print(Panel.fit("[bold white]Custom Grade Assignment[/bold white]",
                             subtitle="Assign per-teacher grades",
-                            style="cyan"))
+                            style="blue"))
 
     # 2) Build and display a table of teachers + (soon) courses
-    table = Table(show_header=True, header_style="bold magenta")
+    table = Table(show_header=True, header_style="bold blue")
     table.add_column("No.", justify="center", width=4)
     table.add_column("Teacher", style="bold")
     table.add_column("Course", style="dim")
@@ -112,14 +106,14 @@ if choice.lower() == "y":
         table.columns[2]._cells[idx-1] = course_name
         console.clear()              # refresh screen
         console.print(Panel.fit("[bold white] Custom Grade Assignment [/bold white]",
-                                style="cyan"))
+                                style="blue"))
         console.print(table)
 
         # 4) Prompt:
         prompt_msg = (
-            f"[bold yellow]\nGrade for[/bold yellow] "
-            f"[bold cyan]{tn}[/bold cyan] "
-            f"[bold #f5c816]({course_name})[/bold #f5c816]\n"
+            f"\nGrade for "
+            f"[bold blue]{tn}[/bold blue] "
+            f"[bold]({course_name})[/bold]\n"
             "\nA = Strongly Agree | B = Agree | C = Disagree | D = Strongly Disagree\n\n"
             "Enter the Grade"
         )
@@ -129,7 +123,7 @@ if choice.lower() == "y":
         custom_grades[tv] = grade
         teacher_course[tv] = course_name
 
-    console.print("\n[green][ - ] Custom grades recorded.[/]\n")
+    console.print("\n[green][ ✔ ] Custom grades recorded.[/]\n")
 
 
 # Build subject→grade mapping from Proforma 1
@@ -165,14 +159,14 @@ def select_subject_and_submit(session, base_url, subject_value, viewstate, event
     }
     response = session.post(base_url + 'p1.aspx', data=payload, headers=headers)
     if "successfully" in response.text.lower():
-        console.print(f"      [-] Submitted for {subject}", style="bold #8a8a8a")
+        console.print(f"      [ ✔ ] Submitted for {subject}", style="green")
     else:
-        console.print(f"      [-] Failed for {subject}", style="bold red")
+        console.print(f"      [ ✘ ] Failed for {subject}", style="bold red")
     return response
 
 # --- Fill Proforma 1 ---
 if not subjects:
-    console.print("[ - ] Subjects evaluation proforma already filled", style="bold yellow")
+    console.print("[ ✔ ] Subjects evaluation proforma already filled", style="bold yellow")
 else:
     for subject in subjects:
         val = subject['value']
@@ -180,7 +174,7 @@ else:
         resp = select_subject_and_submit(session, base_url, val, vs1, ev1, vsg1, subject.text, override_grade=grade)
         soup = BeautifulSoup(resp.content, 'html.parser')
         vs1, ev1, vsg1 = update_hidden_fields(soup)
-    console.print("[ - ] Subjects evaluation proforma filled successfully.", style="bold green")
+    console.print("[ ✔ ] Subjects evaluation proforma filled successfully.", style="bold green")
 
 # --- Teacher Evaluation Proforma ---
 resp = session.get(teacher_evaluation_url)
@@ -190,7 +184,7 @@ teachers = soup.find('select', {'name': 'ctl00$ContentPlaceHolder2$ddlTeacher'})
                .find_all('option')[1:]
 
 if not teachers:
-    console.print("[ - ] Teacher evaluation forms already filled", style="bold yellow")
+    console.print("[ ✔ ] Teacher evaluation forms already filled", style="bold yellow")
 else:
     for t in teachers:
         tv = t['value']
@@ -220,9 +214,9 @@ else:
             'ctl00$ContentPlaceHolder2$btnSave': 'Save Proforma Proforma',
         }
         session.post(teacher_evaluation_url, data=form_payload)
-        console.print(f"      [-] Submitted for {tn} (Grade: {grade})", style="bold #8a8a8a")
+        console.print(f"      [ ✔ ] Submitted for {tn} (Grade: {grade})", style="green")
 
-    console.print("[ - ] Teacher evaluations proforma filled successfully.", style="bold green")
+    console.print("[ ✔ ] Teacher evaluations proforma filled successfully.", style="bold green")
 
 # --- Online Learning Feedback Proforma ---
 resp = session.get(online_learning_feedback_url)
@@ -232,7 +226,7 @@ subjects = soup.find('select', {'name': 'ctl00$ContentPlaceHolder1$cmb_courses'}
                .find_all('option')[1:]
 
 if not subjects:
-    console.print("[ - ] Online Learning Feedback Proformas already filled", style="bold yellow")
+    console.print("[ ✔ ] Online Learning Feedback Proformas already filled", style="bold yellow")
 else:
     for subject in subjects:
         sv = subject['value']
@@ -258,8 +252,8 @@ else:
             'ctl00$ContentPlaceHolder1$btnSave': 'Submit Proforma',
         }
         session.post(online_learning_feedback_url, data=form_payload)
-        console.print(f"      [-] Submitted for {subject.text}", style="bold #8a8a8a")
+        console.print(f"      [ ✔ ] Submitted for {subject.text}", style="green")
 
-    console.print("[-] Online learning feedback proformas filled successfully.\n\n", style="bold green")
+    console.print("[ ✔ ] Online learning feedback proformas filled successfully.\n\n", style="bold green")
 
 input("\nPress Enter to close the program...")

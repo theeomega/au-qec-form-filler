@@ -28,23 +28,12 @@ const (
 
 // --- STYLING HELPERS ---
 
-func RGB(hex string) func(string) string {
-	var r, g, b uint8
-	fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b)
-	return func(s string) string {
-		return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[0m", r, g, b, s)
-	}
-}
-
 var (
-	ColorBlue    = RGB("#0c7ec9")
-	ColorPurple  = RGB("#bf06bf")
-	ColorGold    = RGB("#f5c816")
-	ColorCyan    = RGB("#00ffff")
-	ColorGreen   = RGB("#00ff00")
-	ColorRed     = RGB("#ff0000")
-	ColorGrey    = RGB("#8a8a8a")
-	ColorMagenta = RGB("#d700d7")
+	ColorBlue   = text.Colors{text.Bold, text.FgBlue}.Sprint
+	ColorYellow = text.Colors{text.Bold, text.FgYellow}.Sprint
+	ColorGreen  = text.Colors{text.Bold, text.FgGreen}.Sprint
+	ColorRed    = text.Colors{text.Bold, text.FgRed}.Sprint
+	ColorDim    = text.Faint.Sprint
 )
 
 // --- HTTP CLIENT SETUP ---
@@ -108,24 +97,17 @@ func getHiddenFields(doc *goquery.Document) HiddenFields {
 
 func printBanner() {
 	fmt.Print("\033[H\033[2J")
-	topArt := `
- ██████╗ ███████╗ ██████╗      ██████╗ ██████╗ ███╗   ███╗ █████╗ ████████╗██╗ ██████╗ ███╗   ██╗
-██╔═══██╗██╔════╝██╔════╝     ██╔═══██╗╚════██╗████╗ ████║██╔══██╗╚══██╔══╝██║██╔═══██╗████╗  ██║
-██║   ██║█████╗  ██║          ██║   ██║ █████╔╝██╔████╔██║███████║   ██║   ██║██║   ██║██╔██╗ ██║`
-	
-	bottomArt := `██║▄▄ ██║██╔══╝  ██║          ██║   ██║██╔═══╝ ██║╚██╔╝██║██╔══██║   ██║   ██║██║   ██║██║╚██╗██║
-╚██████╔╝███████╗╚██████╗     ╚██████╔╝███████╗██║ ╚═╝ ██║██║  ██║   ██║   ██║╚██████╔╝██║ ╚████║
- ╚══▀▀═╝ ╚══════╝ ╚═════╝      ╚═════╝ ╚══════╝╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝`
-
-	fmt.Println(ColorBlue(topArt))
-	fmt.Println(ColorPurple(bottomArt))
-	fmt.Println()
-	fmt.Println(ColorCyan("Developer GitHub: https://github.com/theeomega"))
-	fmt.Print("\n\n\n")
+	const banner = ` _____ _____ _____ _____    _____ _____ _____    _____ _____ _____ _____
+|  _  |  |  |_   _|     |  |     |   __|     |  |   __|     | __  |     |
+|     |  |  | | | |  |  |  |  |  |   __|   --|  |   __|  |  |    -| | | |
+|__|__|_____| |_| |_____|  |__  _|_____|_____|  |__|  |_____|__|__|_|_|_|
+                              |__|`
+	fmt.Print("\n\n\n", ColorBlue(banner), "\n\n\n\n")
+	fmt.Print("Developer instagram : _mohmdawais\n\n\n\n\n")
 }
 
 func prompt(label string, isPassword bool) string {
-	fmt.Print(ColorGold(label))
+	fmt.Print(label)
 	if isPassword {
 		// Raw mode for asterisk masking
 		oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
@@ -189,7 +171,7 @@ func main() {
 	if err := signIn(); err != nil {
 		exitWithError(err)
 	}
-	fmt.Println(ColorGreen("\n[ - ] Login successful\n"))
+	fmt.Println(ColorGreen("\n[ ✔ ] Login successful\n"))
 
 	// --- TEACHER EVALUATION SETUP ---
 	resp, err := makeRequest("GET", TeacherEvaluationURL, nil)
@@ -263,22 +245,22 @@ func main() {
 			t.SetOutputMirror(os.Stdout)
 			t.SetStyle(table.StyleRounded)
 			t.AppendHeader(table.Row{"No.", "Teacher", "Course", "Grade"})
-			t.Style().Color.Header = text.Colors{text.FgMagenta, text.Bold}
+			t.Style().Color.Header = text.Colors{text.FgBlue, text.Bold}
 			
 			for idx, tObj := range teacherList {
 				// Highlight current row
 				teacherName := tObj.Name
 				if idx == i {
-					teacherName = ColorCyan(tObj.Name) + " ◄"
+					teacherName = ColorBlue(tObj.Name) + " ◄"
 				} else if idx < i {
-					teacherName = ColorGrey(tObj.Name)
+					teacherName = ColorDim(tObj.Name)
 				}
 				
 				gradeDisplay := tObj.Grade
 				if idx < i {
 					gradeDisplay = ColorGreen(gradeDisplay)
 				} else if idx == i {
-					gradeDisplay = ColorGold("Pending")
+					gradeDisplay = ColorYellow("Pending")
 				}
 
 				t.AppendRow(table.Row{idx + 1, teacherName, tObj.Course, gradeDisplay})
@@ -286,10 +268,7 @@ func main() {
 			t.Render()
 
 			// 3. Prompt
-			fmt.Printf("\n%s %s %s\n\n", 
-				ColorGold("Grade for"), 
-				ColorCyan(teacher.Name), 
-				ColorGold("("+courseName+")"))
+			fmt.Printf("\nGrade for %s (%s)\n\n", ColorBlue(teacher.Name), courseName)
 			
 			fmt.Print("A = Strongly Agree | B = Agree | C = Disagree | D = Strongly Disagree\n\n")
 			
@@ -315,14 +294,14 @@ func main() {
 		tFinal.SetOutputMirror(os.Stdout)
 		tFinal.SetStyle(table.StyleRounded)
 		tFinal.AppendHeader(table.Row{"No.", "Teacher", "Course", "Grade"})
-		tFinal.Style().Color.Header = text.Colors{text.FgMagenta, text.Bold}
+		tFinal.Style().Color.Header = text.Colors{text.FgBlue, text.Bold}
 		for idx, tObj := range teacherList {
 			tFinal.AppendRow(table.Row{idx + 1, tObj.Name, tObj.Course, ColorGreen(tObj.Grade)})
 		}
 		tFinal.Render()
 
 		// Success message
-		fmt.Println(ColorGreen("\n[ - ] Custom grades recorded."))
+		fmt.Println(ColorGreen("\n[ ✔ ] Custom grades recorded."))
 	}
 
 	// --- 1. FILLING PROFORMA 1 (Subjects) ---
@@ -353,7 +332,7 @@ func main() {
 	}
 
 	if len(subjects) == 0 {
-		fmt.Println(ColorGold("[ - ] Subjects evaluation proforma already filled"))
+		fmt.Println(ColorYellow("[ ✔ ] Subjects evaluation proforma already filled"))
 	} else {
 		for _, sub := range subjects {
 			grade := "A"
@@ -375,9 +354,9 @@ func main() {
 			r.Body.Close()
 			hf = getHiddenFields(sDoc)
 			
-			fmt.Printf("      [-] Submitted for %s\n", ColorGrey(sub.Name))
+			fmt.Printf("      [ ✔ ] Submitted for %s\n", ColorGreen(sub.Name))
 		}
-		fmt.Println(ColorGreen("[ - ] Subjects evaluation proforma filled successfully."))
+		fmt.Println(ColorGreen("[ ✔ ] Subjects evaluation proforma filled successfully."))
 	}
 
 	// --- 2. FILLING PROFORMA 10 (Teachers) ---
@@ -395,7 +374,7 @@ func main() {
 	})
 
 	if len(submissionTeachers) == 0 {
-		fmt.Println(ColorGold("[ - ] Teacher evaluation forms already filled"))
+		fmt.Println(ColorYellow("[ ✔ ] Teacher evaluation forms already filled"))
 	} else {
 		for _, t := range submissionTeachers {
 			data := url.Values{}
@@ -427,9 +406,9 @@ func main() {
 
 			rFinal, _ := makeRequest("POST", TeacherEvaluationURL, formData)
 			rFinal.Body.Close()
-			fmt.Printf("      [-] Submitted for %s (Grade: %s)\n", t.Name, grade)
+			fmt.Printf("      [ ✔ ] Submitted for %s (Grade: %s)\n", t.Name, grade)
 		}
-		fmt.Println(ColorGreen("[ - ] Teacher evaluations proforma filled successfully."))
+		fmt.Println(ColorGreen("[ ✔ ] Teacher evaluations proforma filled successfully."))
 	}
 
 	// --- 3. FILLING PROFORMA 10a (Online Learning) ---
@@ -447,7 +426,7 @@ func main() {
 	})
 
 	if len(onlineSubjects) == 0 {
-		fmt.Println(ColorGold("[ - ] Online Learning Feedback Proformas already filled"))
+		fmt.Println(ColorYellow("[ ✔ ] Online Learning Feedback Proformas already filled"))
 	} else {
 		for _, sub := range onlineSubjects {
 			data := url.Values{}
@@ -478,16 +457,16 @@ func main() {
 
 			rFinal, _ := makeRequest("POST", OnlineLearningFeedbackURL, formData)
 			rFinal.Body.Close()
-			fmt.Printf("      [-] Submitted for %s\n", ColorGrey(sub.Name))
+			fmt.Printf("      [ ✔ ] Submitted for %s\n", ColorGreen(sub.Name))
 		}
-		fmt.Println(ColorGreen("[-] Online learning feedback proformas filled successfully.\n\n"))
+		fmt.Println(ColorGreen("[ ✔ ] Online learning feedback proformas filled successfully.\n\n"))
 	}
 
 	waitForExit()
 }
 
 func exitWithError(err error) {
-	fmt.Fprintln(os.Stderr, ColorRed("[ X ] "+err.Error()))
+	fmt.Fprintln(os.Stderr, ColorRed("[ ✘ ] "+err.Error()))
 	waitForExit()
 	os.Exit(1)
 }
